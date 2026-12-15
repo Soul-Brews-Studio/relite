@@ -1,0 +1,2 @@
+{"type":"user","timestamp":"2026-12-01T01:00:00.000Z","sessionId":"aaaaaaaa-1111-1111-1111-111111111111","message":{"role":"user","content":"fix the bug please"}}
+{"type":"user","timestamp":"2026-12-03T01:00:00.000Z","sessionId":"bbbbbbbb-3333-3333-3333-333333333333","message":{"role":"user","content":"resumed: new work"}}

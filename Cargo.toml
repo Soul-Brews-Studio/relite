@@ -1,0 +1,20 @@
+[package]
+name = "relite"
+version = "26.12.15-alpha.2220"
+edition = "2021"
+license = "AGPL-3.0-only"
+repository = "https://github.com/Soul-Brews-Studio/relite"
+description = "relic5-lite: relic5's read commands for one session, straight from its JSONL (no hub, no database)"
+
+[[bin]]
+name = "relite"
+path = "main.rs"
+
+[dependencies]
+chrono = { version = "0.4", default-features = false, features = ["clock", "std"] }
+regex = "1"
+serde_json = "1"
+
+[profile.release]
+opt-level = 3
+lto = true

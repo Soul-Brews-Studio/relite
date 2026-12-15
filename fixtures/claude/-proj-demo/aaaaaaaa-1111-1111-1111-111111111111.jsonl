@@ -1,0 +1,13 @@
+{"type":"custom-title","customTitle":"demo session","sessionId":"aaaaaaaa-1111-1111-1111-111111111111"}
+{"type":"user","timestamp":"2026-12-01T01:00:00.000Z","cwd":"/src/github.com/acme/widget","sessionId":"aaaaaaaa-1111-1111-1111-111111111111","message":{"role":"user","content":"<system-reminder>\nrules\n</system-reminder>\nfix the bug please"}}
+{"type":"attachment","timestamp":"2026-12-01T01:00:01.000Z","sessionId":"aaaaaaaa-1111-1111-1111-111111111111","attachment":{"type":"queued_command","prompt":"queued words"}}
+{"type":"assistant","timestamp":"2026-12-01T01:00:05.000Z","sessionId":"aaaaaaaa-1111-1111-1111-111111111111","message":{"role":"assistant","content":[{"type":"text","text":"Looking."},{"type":"tool_use","id":"t1","name":"Bash","input":{"command":"ls -la","description":"list files"}}]}}
+{"type":"user","timestamp":"2026-12-01T01:00:06.000Z","sessionId":"aaaaaaaa-1111-1111-1111-111111111111","message":{"role":"user","content":[{"type":"tool_result","tool_use_id":"t1","content":"a.txt"}]}}
+{"type":"api-request-blob","sessionId":"aaaaaaaa-1111-1111-1111-111111111111","message":{"role":"user","content":"fix the bug please"}}
+{"type":"user","timestamp":"2026-12-01T01:01:00.000Z","sessionId":"aaaaaaaa-1111-1111-1111-111111111111","message":{"role":"user","content":"<task-notification>job done</task-notification>"}}
+{"type":"user","timestamp":"2026-12-01T01:02:00.000Z","sessionId":"aaaaaaaa-1111-1111-1111-111111111111","message":{"role":"user","content":"<command-name>/goal</command-name><command-args>ship it</command-args>"}}
+{"type":"user","timestamp":"2026-12-01T01:03:00.000Z","sessionId":"aaaaaaaa-1111-1111-1111-111111111111","message":{"role":"user","content":"[from pulse] status?"}}
+{"type":"assistant","timestamp":"2026-12-01T01:04:00.000Z","sessionId":"aaaaaaaa-1111-1111-1111-111111111111","message":{"role":"assistant","content":[{"type":"text","text":"Done."},{"type":"tool_use","id":"t2","name":"Edit","input":{"file_path":"/src/a.txt","old_string":"x","new_string":"y"}}]}}
+{"type":"assistant","timestamp":"2026-12-01T01:04:00.000Z","sessionId":"aaaaaaaa-1111-1111-1111-111111111111","message":{"role":"assistant","content":[{"type":"text","text":"Done."}]}}
+{"type":"user","timestamp":"2026-12-01T01:05:00.000Z","sessionId":"aaaaaaaa-1111-1111-1111-111111111111","message":{"role":"user","content":"Idle."}}
+{"type":"user","timestamp":"2026-12-01T01:06:00.000Z","sessionId":"aaaaaaaa-1111-1111-1111-111111111111","message":{"role":"user","content":"half a line still being writ

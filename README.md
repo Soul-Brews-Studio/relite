@@ -46,7 +46,7 @@ Update: run the same command again.
 | `relite show <s> <seq> [--before 2] [--after 2]` | turn `<seq>` of `conversation` (1 = first) in full, with neighbours and its `file:line` | `relic5 show` (takes a turn number, not a hub uid) |
 | `relite where <s>` | the file a session id resolves to | — |
 | `relite sessions [--oracle NAME] [--path WORDS] [--here] [--since 2d] [--n 20]` (alias `ls`) | newest sessions first: time, id, size, repo, worktree/path, title. `--since 2d` = written in the last 2 days; `--oracle purrbot` = repo `purrbot` or `purrbot-oracle`; `--path book12` = every word in the session's folder; `--here` = this folder only; `--group` = one line per checkout when the same oracle lives in many places, each with the `--path` that picks it | — |
-| `relite find <words>… [--n 20] [--since 30d] [--role user\|assistant] [--human] [--full] [--oracle NAME] [--path WORDS] [--here]` | the newest turns on this machine that hold every word (case-blind, Thai as is), oldest first like `tail`, each with its session id. No index: see [Finding without an index](#finding-without-an-index-relite-find) | `relic5 search` (ranked, every machine) |
+| `relite find <words>… [--n 20] [--since 30d] [--role user\|assistant\|tool] [--tools] [--self] [--human] [--full] [--oracle NAME] [--path WORDS] [--here]` | the newest turns on this machine that hold every word (case-blind, Thai as is), oldest first like `tail`, each with its session id. `--tools` also matches tool calls, `--self` keeps the session it is typed in. No index: see [Finding without an index](#finding-without-an-index-relite-find) | `relic5 search` (ranked, every machine) |
 
 `<s>` is a full session id, a prefix, or a path to a `.jsonl`. Looked for only in
 `$RELITE_CLAUDE` (default `~/.claude/projects/*/`) and `$RELITE_CODEX` (default
@@ -116,6 +116,8 @@ stderr. When there is none it exits 1 and prints `relite ls --here`.
 relite find whisperkit ane              # the newest 20 turns holding both words
 relite find ถอดเสียง --role user --n 5    # Thai works as typed
 relite find relite --here --since 7d    # this folder, the last week
+relite find '"$PANE"' claude --tools --self   # a command that ran, in this session too
+relite find gb300 rsync --role tool      # tool calls only
 ```
 
 There is no index, so `find` goes back in time instead: session files newest first, 64 a round, searched in
@@ -130,6 +132,11 @@ The summary goes to stderr: how many turns and sessions, how far back it went, h
 the commands to go further back (`--n`) or to read a session (`relite tail <id> --human`). Typed inside a Claude
 Code session, that session is left out (it is where the words were just typed). Subagent files are not searched,
 the same default as relic5's search.
+
+Tool calls (`--tools`, or `--role tool` for them alone) are matched on the whole call: its description and its full
+command, path, pattern, url, query or prompt, never cut short. They print as `tool:<name>`. Without the flag a tool
+call is never a hit, so plain `find` stays about what was said. By default the session `find` is typed in is left
+out (the words were just said there); `--self` keeps it, for "what did I run an hour ago".
 
 ### A new session: `relite hook --last`
 

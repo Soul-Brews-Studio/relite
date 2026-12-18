@@ -1611,6 +1611,14 @@ fn around(text: &str, word: &str, before: usize, width: usize) -> String {
     format!("{}{cut}{}", if from > 0 { "…" } else { "" }, if to < chars.len() { "…" } else { "" })
 }
 
+/// a tool call's text that runs `relite find` (or a built copy: `target/release/relite find`)
+fn is_find_call(text: &str) -> bool {
+    text.split(|c: char| c.is_whitespace() || c == ';' || c == '&' || c == '|' || c == '(')
+        .collect::<Vec<_>>()
+        .windows(2)
+        .any(|w| (w[0] == "relite" || w[0].ends_with("/relite")) && w[1] == "find")
+}
+
 /// `relite find WORDS`: the newest turns on this machine that hold every word, looked for from now back in time
 fn find_cmd(mut a: Args) -> R<()> {
     let (human, full, me_too) = (a.flag("--human"), a.flag("--full"), a.flag("--self"));
@@ -1643,7 +1651,12 @@ fn find_cmd(mut a: Args) -> R<()> {
             eprint!("\r\x1b[Kgoing back: {} · {} files · {:.1} of {:.1} GB", when(w.back_to), w.files, gb(w.bytes), gb(total));
         }
     };
-    let keep = |rows: Vec<Row>| pick(rows.into_iter().filter(|r| tools || r.role != "tool").collect(), role.as_deref(), human);
+    // a tool call that is itself a `relite find` is the search, not what it looks for (with --self the running one
+    // would always be the newest hit)
+    let keep = |rows: Vec<Row>| {
+        let rows = rows.into_iter().filter(|r| r.role != "tool" || (tools && !is_find_call(&r.text))).collect();
+        pick(rows, role.as_deref(), human)
+    };
     let (got, went) = find_back(&files, &words, n, &keep, 8 << 20, 64, &mut tick);
     if live {
         eprint!("\r\x1b[K");

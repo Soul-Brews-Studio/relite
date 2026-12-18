@@ -418,3 +418,26 @@ fn a_find_hit_is_one_turn_holding_every_word_not_bytes_elsewhere() {
     assert_eq!(texts(&got), ["make the ANE fast"]);
     assert_eq!(around("a long line that says make the ANE fast and more", "ane", 4, 7), "…the ANE…");
 }
+
+#[test]
+fn find_tools_matches_a_whole_tool_call_only_when_asked() {
+    let id = "e0e0e0e0-9999-9999-9999-999999999999";
+    let p = turns_file("-proj-find-tools", id, &[("2026-12-01T00:00:00.000Z", "user", "start the worker")], "");
+    // a Bash call whose words sit past char 600 of its command
+    let cmd = format!("{}herdr pane run \"$PANE\" claude", "x ".repeat(400));
+    let call = json!({"type": "assistant", "timestamp": "2026-12-01T00:01:00.000Z", "sessionId": id, "message": {"role": "assistant",
+        "content": [{"type": "tool_use", "name": "Bash", "input": {"command": cmd, "description": "spawn"}}]}});
+    writeln!(fs::OpenOptions::new().append(true).open(&p).unwrap(), "{call}").unwrap();
+    let files = vec![(p, at("2026-12-01T01:00:00.000Z"), 1)];
+    let w = |ws: &[&str]| ws.iter().map(|s| s.to_string()).collect::<Vec<_>>();
+    let prose = |r: Vec<Row>| pick(r.into_iter().filter(|r| r.role != "tool").collect(), None, false);
+    let tools = |r: Vec<Row>| pick(r, None, false);
+    let only = |r: Vec<Row>| pick(r, Some("tool"), false);
+    let words = w(&["pane", "run", "claude"]);
+    assert!(find_back(&files, &words, 5, &prose, 8 << 20, 1, &mut |_| {}).0.is_empty(), "without --tools a call is not a hit");
+    let (got, _) = find_back(&files, &words, 5, &tools, 8 << 20, 1, &mut |_| {});
+    assert_eq!(got.len(), 1);
+    assert_eq!((got[0].row.role.as_str(), got[0].row.name.as_str()), ("tool", "Bash"));
+    assert!(got[0].row.text.starts_with("spawn · ") && got[0].row.text.ends_with("claude"), "the whole command, not cut at 600");
+    assert!(find_back(&files, &w(&["worker"]), 5, &only, 8 << 20, 1, &mut |_| {}).0.is_empty(), "--role tool leaves the prose out");
+}

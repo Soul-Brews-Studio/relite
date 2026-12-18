@@ -24,10 +24,11 @@ const HELP: &str = "relite: relic5-lite, one session straight from its JSONL (no
                                   No session: every session on this machine written in the last day
                                   (--since), merged by time, like `relic5 tail`; narrow it with --oracle,
                                   --path, --here; -f also picks up sessions that start later
-  relite find <words>... [--n 20] [--since 30d] [--role user|assistant] [--human] [--full] [--oracle NAME] [--path WORDS] [--here]
+  relite find <words>... [--n 20] [--since 30d] [--role user|assistant|tool] [--tools] [--self] [--human] [--full] [--oracle NAME] [--path WORDS] [--here]
                                   the newest turns on this machine holding every word (case-blind; Thai as is). No
                                   index: it goes back in time, newest file first, and stops once it has --n turns
-                                  that no older file can beat. The session it is typed in is left out
+                                  that no older file can beat. The session it is typed in is left out (--self keeps it).
+                                  --tools also matches tool calls (the whole command, path or query), shown as tool:<name>
   relite chain <session> [--before 3] [--after 3] [--scope auto|worktree|repo] [--gap-hours 6]
                                   time travel: the sessions before and after one in the same worktree
                                   (repo when it is alone there), each with its first ask and last reply;
@@ -302,6 +303,12 @@ pub fn clean(raw: &str) -> Option<String> {
 
 /// relic5 recap._call: what the agent said it was doing, and the command or file it ran on
 fn call_line(args: &Value) -> String {
+    call_text(args, 400, 600)
+}
+
+/// a tool call as one line: its description and its input (command, path, pattern, url, query or prompt); `raw` and
+/// `how` cap the characters kept (usize::MAX = all of it, what `relite find --tools` matches against)
+fn call_text(args: &Value, raw: usize, cap: usize) -> String {
     let parsed;
     let a = match args {
         Value::String(x) => match serde_json::from_str::<Value>(x) {
@@ -309,18 +316,18 @@ fn call_line(args: &Value) -> String {
                 parsed = v;
                 &parsed
             }
-            Err(_) => return head(&squash(x), 400),
+            Err(_) => return head(&squash(x), raw),
         },
         v => v,
     };
-    let Some(o) = a.as_object() else { return head(&a.to_string(), 400) };
+    let Some(o) = a.as_object() else { return head(&a.to_string(), raw) };
     let what = s(o.get("description"));
     let how = ["command", "file_path", "pattern", "url", "query", "prompt"]
         .iter()
         .find_map(|k| o.get(*k).filter(|v| !v.is_null() && v.as_str() != Some("")))
         .map(|v| v.as_str().map(str::to_string).unwrap_or_else(|| v.to_string()))
         .unwrap_or_default();
-    [what.to_string(), head(&squash(&how), 600)].into_iter().filter(|x| !x.is_empty()).collect::<Vec<_>>().join(" · ")
+    [what.to_string(), head(&squash(&how), cap)].into_iter().filter(|x| !x.is_empty()).collect::<Vec<_>>().join(" · ")
 }
 
 #[derive(Clone, Debug)]
@@ -1504,7 +1511,10 @@ fn turns_with_all(path: &Path, rx: &[regex::bytes::Regex], drive: usize, low: &[
         s.name = title_of(path);
     }
     let (name, mut once) = (label(&s), HashSet::new());
-    keep(s.turns())
+    // tool calls ride along as role "tool" (text = the whole call); `keep` drops them unless `find --tools`
+    let mut rows = s.turns();
+    rows.extend(s.tools.iter().map(|x| Row { text: call_text(&x.args, usize::MAX, usize::MAX), ..x.clone() }));
+    keep(rows)
         .into_iter()
         .filter(|r| {
             let t = r.text.to_lowercase();
@@ -1603,17 +1613,19 @@ fn around(text: &str, word: &str, before: usize, width: usize) -> String {
 
 /// `relite find WORDS`: the newest turns on this machine that hold every word, looked for from now back in time
 fn find_cmd(mut a: Args) -> R<()> {
-    let (human, full) = (a.flag("--human"), a.flag("--full"));
+    let (human, full, me_too) = (a.flag("--human"), a.flag("--full"), a.flag("--self"));
     let role = a.opt("--role")?.filter(|r| !r.is_empty());
+    // tool calls are searched with --tools, or when only they are asked for (--role tool)
+    let tools = a.flag("--tools") || role.as_deref() == Some("tool");
     let n = a.num("--n", 20)?.max(1) as usize;
     let filter = Filter::from(&mut a)?;
-    let usage = "relite find <words>... [--n 20] [--since 30d] [--role user|assistant] [--human] [--full] [--oracle NAME] [--path WORDS] [--here]";
+    let usage = "relite find <words>... [--n 20] [--since 30d] [--role user|assistant|tool] [--tools] [--self] [--human] [--full] [--oracle NAME] [--path WORDS] [--here]";
     let words: Vec<String> = a.rest(1, usage)?.iter().flat_map(|w| w.split_whitespace()).map(String::from).collect();
     if words.is_empty() {
         return fail(format!("usage: {usage}"), 2);
     }
-    // typed inside a session, that session is where the words were just said: leave it out
-    let me = held_by_me(&session_files(&root("RELITE_CLAUDE_SESSIONS", ".claude/sessions")), &procs(), std::process::id());
+    // typed inside a session, that session is where the words were just said: leave it out (--self keeps it)
+    let me = if me_too { HashSet::new() } else { held_by_me(&session_files(&root("RELITE_CLAUDE_SESSIONS", ".claude/sessions")), &procs(), std::process::id()) };
     let ms = |t: std::time::SystemTime| t.duration_since(std::time::UNIX_EPOCH).map_or(0, |d| d.as_millis() as i64);
     let files: Vec<(PathBuf, i64, u64)> = scan(&filter)
         .into_iter()
@@ -1631,7 +1643,7 @@ fn find_cmd(mut a: Args) -> R<()> {
             eprint!("\r\x1b[Kgoing back: {} · {} files · {:.1} of {:.1} GB", when(w.back_to), w.files, gb(w.bytes), gb(total));
         }
     };
-    let keep = |rows: Vec<Row>| pick(rows, role.as_deref(), human);
+    let keep = |rows: Vec<Row>| pick(rows.into_iter().filter(|r| tools || r.role != "tool").collect(), role.as_deref(), human);
     let (got, went) = find_back(&files, &words, n, &keep, 8 << 20, 64, &mut tick);
     if live {
         eprint!("\r\x1b[K");
@@ -1639,9 +1651,13 @@ fn find_cmd(mut a: Args) -> R<()> {
     for f in &got {
         let body = squash(&f.row.text);
         let text = if full { body } else { around(&body, &words[0], 40, 160) };
-        println!("{} {} {} {} {text}", th(f.row.ms), head(&f.sid, 8), ljust(&f.row.role, 9), ljust(&head(&f.label, 24), 24));
+        let who = if f.row.role == "tool" { format!("tool:{}", f.row.name) } else { f.row.role.clone() };
+        println!("{} {} {} {} {text}", th(f.row.ms), head(&f.sid, 8), ljust(&head(&who, 9), 9), ljust(&head(&f.label, 24), 24));
     }
     let q = words.iter().map(|w| shell_word(w)).collect::<Vec<_>>().join(" ");
+    // the flags that change what counts as a hit go along in the hints
+    let q = [q, if tools { " --tools".into() } else { String::new() }, if me_too { " --self".into() } else { String::new() },
+        role.as_deref().map(|r| format!(" --role {r}")).unwrap_or_default()].concat();
     let secs = start.elapsed().as_secs_f64();
     let skipped = if me.is_empty() { "" } else { "; the session it was typed in is left out" };
     if got.is_empty() {

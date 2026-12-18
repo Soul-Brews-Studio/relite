@@ -441,3 +441,11 @@ fn find_tools_matches_a_whole_tool_call_only_when_asked() {
     assert!(got[0].row.text.starts_with("spawn · ") && got[0].row.text.ends_with("claude"), "the whole command, not cut at 600");
     assert!(find_back(&files, &w(&["worker"]), 5, &only, 8 << 20, 1, &mut |_| {}).0.is_empty(), "--role tool leaves the prose out");
 }
+
+#[test]
+fn a_relite_find_call_is_never_its_own_hit() {
+    assert!(is_find_call("search · relite find pane run --tools --self"));
+    assert!(is_find_call("cd x && ./target/release/relite find a b"));
+    assert!(!is_find_call("herdr pane run \"$PANE\" claude"));
+    assert!(!is_find_call("relite tail 75399327 --human; echo find"));
+}
